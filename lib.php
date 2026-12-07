@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Core library functions for local_campion.
@@ -14,8 +22,6 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Default OAuth scope requested at the authorisation endpoint.
  *
@@ -24,9 +30,8 @@ defined('MOODLE_INTERNAL') || die();
  */
 define('LOCAL_CAMPION_DEFAULT_SCOPE', 'openid profile email');
 
-// ─────────────────────────────────────────────────────────────────
 // Credit unlock / feature gate
-// ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────.
 
 /**
  * Returns true if the plugin is globally enabled via site settings.
@@ -62,6 +67,7 @@ function local_campion_get_apikey() {
  * Verify credit unlock with AI Grader server. Fail-closed: deny if unreachable.
  *
  * @return bool
+ * @param bool $forcerecheck
  */
 function local_campion_check_unlock($forcerecheck = false) {
     static $cache = null;
@@ -173,34 +179,47 @@ function local_campion_query_unlock($siteid, $apikey) {
     ];
 }
 
-// ─────────────────────────────────────────────────────────────────
 // Campion config helpers
-// ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────.
 
+/**
+ * Local campion get client id.
+ */
 function local_campion_get_client_id() {
     return get_config('local_campion', 'client_id');
 }
 
+/**
+ * Local campion get client secret.
+ */
 function local_campion_get_client_secret() {
     return get_config('local_campion', 'client_secret');
 }
 
+/**
+ * Local campion get iam url.
+ */
 function local_campion_get_iam_url() {
     $url = get_config('local_campion', 'iam_url');
     return $url ? rtrim($url, '/') : 'https://iam.campion.com.au';
 }
 
+/**
+ * Local campion get provision api key.
+ */
 function local_campion_get_provision_api_key() {
     return get_config('local_campion', 'provision_api_key');
 }
 
+/**
+ * Local campion get acara id.
+ */
 function local_campion_get_acara_id() {
     return get_config('local_campion', 'acara_id');
 }
 
-// ─────────────────────────────────────────────────────────────────
 // JWT validation (Campion IAM → Moodle)
-// ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────.
 
 /**
  * Decode and validate a JWT from Campion IAM.
@@ -212,6 +231,7 @@ function local_campion_get_acara_id() {
  *  - Must reject if user is already authenticated with a different account
  *
  * @param  string      $token  Raw JWT string
+ * @param mixed|null $reason
  * @return array|false         Decoded payload array, or false on failure
  */
 function local_campion_validate_jwt($token, &$reason = null) {
@@ -287,8 +307,11 @@ function local_campion_validate_jwt($token, &$reason = null) {
 
     $jti = isset($payload['jti']) ? $payload['jti'] : hash('sha256', $token);
 
-    $DB->delete_records_select('local_campion_jwt_nonces', 'timecreated < :cutoff',
-        ['cutoff' => $now - 360]);
+    $DB->delete_records_select(
+        'local_campion_jwt_nonces',
+        'timecreated < :cutoff',
+        ['cutoff' => $now - 360]
+    );
 
     if ($DB->record_exists('local_campion_jwt_nonces', ['jti' => $jti])) {
         $reason = 'Token has already been used. Authorisation codes and tokens are '
@@ -314,10 +337,14 @@ function local_campion_validate_jwt($token, &$reason = null) {
  * @return string Empty string if none found
  */
 function local_campion_email_from_claims(array $claims) {
-    foreach (['email', 'mail', 'emailAddress', 'email_address', 'upn',
-              'preferred_username', 'username', 'sub'] as $key) {
-        if (!empty($claims[$key]) && is_string($claims[$key])
-                && filter_var(trim($claims[$key]), FILTER_VALIDATE_EMAIL)) {
+    foreach (
+        ['email', 'mail', 'emailAddress', 'email_address', 'upn',
+              'preferred_username', 'username', 'sub'] as $key
+    ) {
+        if (
+            !empty($claims[$key]) && is_string($claims[$key])
+                && filter_var(trim($claims[$key]), FILTER_VALIDATE_EMAIL)
+        ) {
             return strtolower(trim($claims[$key]));
         }
     }
@@ -396,6 +423,8 @@ function local_campion_fetch_userinfo($accesstoken, &$failure = null) {
 
 /**
  * URL-safe base64 decode.
+ *
+ * @param mixed $input
  */
 function local_campion_base64url_decode($input) {
     $remainder = strlen($input) % 4;
@@ -405,9 +434,8 @@ function local_campion_base64url_decode($input) {
     return base64_decode(strtr($input, '-_', '+/'));
 }
 
-// ─────────────────────────────────────────────────────────────────
 // User management
-// ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────.
 
 /**
  * Find or create a local_campion_users record for the given email.
@@ -426,15 +454,15 @@ function local_campion_get_or_create_campion_user($email, array $data = []) {
         $record = (object)[
             'email'       => $email,
             'firstname'   => $data['firstname'] ?? '',
-            'lastname'    => $data['lastname']  ?? '',
-            'school'      => $data['school']    ?? '',
-            'acaraid'     => $data['acaraid']   ?? (local_campion_get_acara_id() ?: null),
+            'lastname'    => $data['lastname'] ?? '',
+            'school'      => $data['school'] ?? '',
+            'acaraid'     => $data['acaraid'] ?? (local_campion_get_acara_id() ?: null),
             'yearlevel'   => $data['yearlevel'] ?? '',
-            'role'        => $data['role']      ?? 'student',
+            'role'        => $data['role'] ?? 'student',
             'campionid'   => $data['campionid'] ?? null,
             'sso_only'    => 0,
             'timecreated' => time(),
-            'timemodified'=> time(),
+            'timemodified' => time(),
         ];
         $record->id = $DB->insert_record('local_campion_users', $record);
     }
@@ -603,8 +631,10 @@ function local_campion_discover_endpoints($forcerefresh = false) {
     $cachedat = (int)get_config('local_campion', 'oidc_cache_time');
     $cachedfor = (string)get_config('local_campion', 'oidc_cache_iam');
 
-    if (!$forcerefresh && !empty($cached) && $cachedfor === $iamurl
-            && (time() - $cachedat) < HOURSECS) {
+    if (
+        !$forcerefresh && !empty($cached) && $cachedfor === $iamurl
+            && (time() - $cachedat) < HOURSECS
+    ) {
         $decoded = json_decode($cached, true);
         if (is_array($decoded) && !empty($decoded['token_endpoint'])) {
             $decoded['source'] = 'cache';
@@ -819,9 +849,8 @@ function local_campion_log($event, $detail, $email = null, $userid = null) {
     ]);
 }
 
-// ─────────────────────────────────────────────────────────────────
 // OAuth 2.0 helpers (Publisher-Initiated SSO)
-// ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────.
 
 /**
  * Build the OAuth 2.0 authorisation URL to redirect the user to Campion IAM.
@@ -829,14 +858,15 @@ function local_campion_log($event, $detail, $email = null, $userid = null) {
  * @param  string $email      Pre-fill user email in Campion IAM
  * @param  string $state      Random CSRF state token
  * @param  string $redirecturi Our callback URL
+ * @param array $extra
  * @return string
  */
 function local_campion_build_auth_url($email, $state, $redirecturi, array $extra = []) {
-    $client_id = local_campion_get_client_id();
+    $clientidvar = local_campion_get_client_id();
 
     $params = [
         'response_type' => 'code',
-        'client_id'     => $client_id,
+        'client_id'     => $clientidvar,
         'redirect_uri'  => $redirecturi,
         'state'         => $state,
     ];
@@ -932,6 +962,7 @@ function local_campion_login_button_enabled() {
  *
  * @param  string      $code        OAuth 2.0 authorisation code
  * @param  string      $redirecturi Our callback URL
+ * @param mixed|null $failure
  * @return array|false              Token response array, or false on failure
  */
 function local_campion_exchange_code($code, $redirecturi, &$failure = null) {
@@ -956,7 +987,7 @@ function local_campion_exchange_code($code, $redirecturi, &$failure = null) {
     // other status is a real answer and is reported as-is.
     $attempts = [
         ['content_type' => 'application/x-www-form-urlencoded', 'body' => http_build_query($params)],
-        ['content_type' => 'application/json',                  'body' => json_encode($params)],
+        ['content_type' => 'application/json', 'body' => json_encode($params)],
     ];
 
     $lastfailure = null;
@@ -975,8 +1006,10 @@ function local_campion_exchange_code($code, $redirecturi, &$failure = null) {
             'http_status'  => $result['http_code'],
             'curl_error'   => $result['error'],
             'response'     => is_array($decoded)
-                            ? json_encode(array_intersect_key($decoded,
-                                array_flip(['error', 'error_description', 'message'])))
+                            ? json_encode(array_intersect_key(
+                                $decoded,
+                                array_flip(['error', 'error_description', 'message'])
+                            ))
                             : (is_string($result['raw']) ? substr($result['raw'], 0, 300) : null),
         ];
 

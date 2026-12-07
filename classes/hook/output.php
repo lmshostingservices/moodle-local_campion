@@ -31,7 +31,6 @@ namespace local_campion\hook;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class output {
-
     /**
      * Add a "Log in with Campion" option to the Moodle login page.
      *

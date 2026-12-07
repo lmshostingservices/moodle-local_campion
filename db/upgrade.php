@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Upgrade steps for local_campion.
@@ -13,8 +21,6 @@
  * @copyright 2026 AI Grader
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Invalidate the opcode cache for the given plugin-relative files.
@@ -35,6 +41,11 @@ function local_campion_upgrade_invalidate(array $files) {
     }
 }
 
+/**
+ * Xmldb local campion upgrade.
+ *
+ * @param mixed $oldversion
+ */
 function xmldb_local_campion_upgrade($oldversion) {
     global $DB;
     $dbman = $DB->get_manager();
@@ -44,7 +55,7 @@ function xmldb_local_campion_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026070700, 'local', 'campion');
     }
 
-    // v1.0.1 - FIX-XMLDB-DEFAULT: Removed empty-string DEFAULT from NOTNULL CHAR fields
+    // V1.0.1 - FIX-XMLDB-DEFAULT: Removed empty-string DEFAULT from NOTNULL CHAR fields
     // in install.xml (firstname, lastname, school, yearlevel, productname, subscriptionperiod).
     // Source-only fix — no DB schema changes. Stops XMLDB debugging warnings on sites
     // running local_adminer or similar XMLDB scanners.
@@ -53,7 +64,7 @@ function xmldb_local_campion_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026071500, 'local', 'campion');
     }
 
-    // v1.0.5 - FIX-API-DOMAIN: API endpoint URLs consolidated on lms-labs.com.
+    // V1.0.5 - FIX-API-DOMAIN: API endpoint URLs consolidated on lms-labs.com.
     // Source-only fix — no DB schema changes.
     //
     // NOTE: v1.0.5 shipped four separate blocks all guarded by "$oldversion < 2026072300"
@@ -65,12 +76,11 @@ function xmldb_local_campion_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026072300, 'local', 'campion');
     }
 
-    // v1.0.6 - ADD-ACARAID: per-user ACARA school/campus identifier.
+    // V1.0.6 - ADD-ACARAID: per-user ACARA school/campus identifier.
     // Campion provisions multiple campuses of the same school, each with its own ACARA ID,
     // and campuses frequently share an identical school name. 'school' alone cannot
     // distinguish them, so acaraid is stored as its own field.
     if ($oldversion < 2026082500) {
-
         $table = new xmldb_table('local_campion_users');
         $field = new xmldb_field('acaraid', XMLDB_TYPE_CHAR, '20', null, null, null, null, 'school');
 

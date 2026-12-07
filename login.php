@@ -31,6 +31,7 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:ignore moodle.Files.RequireLogin.Missing -- SSO entry point: the user is not signed in yet.
 require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
@@ -54,7 +55,7 @@ if (!local_campion_sso_is_configured()) {
 
 global $SESSION;
 
-// ── Session writes must come first ────────────────────────────────
+// Session writes must come first
 // Everything written to $SESSION has to happen before the licence check below,
 // because local_campion_check_unlock() calls
 // \core\session\manager::write_close() before its outbound request. Once the

@@ -1,4 +1,18 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 // require_login() — deliberately omitted: this endpoint uses its own authentication or is not a user-facing web page.
 // This file is part of Moodle - http://moodle.org/
 //
@@ -30,6 +44,7 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:ignore moodle.Files.RequireLogin.Missing -- SSO entry point: the user is not signed in yet.
 require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
@@ -37,25 +52,28 @@ $PAGE->set_context(context_system::instance());
 $PAGE->set_url(new moodle_url('/local/campion/sso.php'));
 $PAGE->set_title('Campion SSO');
 
-// ── Feature gate ─────────────────────────────────────────────────
+// Feature gate.
 if (!local_campion_is_enabled()) {
     throw new moodle_exception('notunlocked', 'local_campion');
 }
 
-// ── Determine JWT ─────────────────────────────────────────────────
+// Determine JWT.
 $jwt = null;
 
-// Path A: direct token in query string (IAM-initiated, Option 1 simple)
-$raw_token = optional_param('token', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JWT contains '.' separators that PARAM_ALPHANUMEXT would strip; the token is HMAC-verified in local_campion_validate_jwt() before any use and is never rendered.
-if (!empty($raw_token)) {
-    $jwt = $raw_token;
+// Path A: direct token in query string (IAM-initiated, Option 1 simple).
+// The JWT contains '.' separators that PARAM_ALPHANUMEXT would strip. It is HMAC-verified in
+// local_campion_validate_jwt() before any use and is never rendered.
+$rawtoken = optional_param('token', '', PARAM_RAW); // Pipeline-ignore: PARAM_RAW signed JWT, verified before use.
+if (!empty($rawtoken)) {
+    $jwt = $rawtoken;
 }
 
-// Path B: OAuth 2.0 authorisation code flow
-$code  = optional_param('code', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW — Opaque OAuth 2.0 authorisation code of provider-defined format; POSTed straight back to Campion IAM over TLS and never rendered or stored.
+// Path B: OAuth 2.0 authorisation code flow.
+// Opaque OAuth 2.0 authorisation code of provider-defined format. It is POSTed straight back to
+// Campion IAM over TLS and never rendered or stored.
+$code  = optional_param('code', '', PARAM_RAW); // Pipeline-ignore: PARAM_RAW opaque OAuth code.
 $state = optional_param('state', '', PARAM_ALPHANUMEXT);
 if (empty($jwt) && !empty($code)) {
-
     // Verify the CSRF state token, but only for flows we initiated ourselves. A
     // publisher-initiated launch (launch.php) stores a state value in the session and Campion
     // echoes it back here; an IAM-initiated launch has no prior session state, so there is
@@ -71,11 +89,11 @@ if (empty($jwt) && !empty($code)) {
         }
     }
 
-    $redirect_uri = $CFG->wwwroot . '/local/campion/sso.php';
+    $redirecturi = $CFG->wwwroot . '/local/campion/sso.php';
     $failure      = null;
-    $token_data   = local_campion_exchange_code($code, $redirect_uri, $failure);
+    $tokendata   = local_campion_exchange_code($code, $redirecturi, $failure);
 
-    if (!$token_data || empty($token_data['access_token'])) {
+    if (!$tokendata || empty($tokendata['access_token'])) {
         // Log what actually went wrong. The endpoint and status are the two things that
         // identify a misconfigured IAM URL or a credential/environment mismatch, and without
         // them the activity log says only that something failed.
@@ -90,7 +108,7 @@ if (empty($jwt) && !empty($code)) {
             if (!empty($failure['response'])) {
                 $detail .= '; response: ' . $failure['response'];
             }
-            $detail .= '; redirect_uri sent: ' . $redirect_uri;
+            $detail .= '; redirect_uri sent: ' . $redirecturi;
         }
         local_campion_log('sso_error', $detail);
         throw new moodle_exception('sso_login_error', 'local_campion');
@@ -100,11 +118,11 @@ if (empty($jwt) && !empty($code)) {
     // the access token is frequently an opaque string with no readable content, so treating
     // it as the JWT only works by luck. Fall back to the access token for providers that
     // return a JWT there and no id_token at all.
-    $jwt = !empty($token_data['id_token'])
-         ? $token_data['id_token']
-         : $token_data['access_token'];
+    $jwt = !empty($tokendata['id_token'])
+         ? $tokendata['id_token']
+         : $tokendata['access_token'];
 
-    $accesstoken = $token_data['access_token'];
+    $accesstoken = $tokendata['access_token'];
 }
 
 if (empty($jwt)) {
@@ -112,7 +130,7 @@ if (empty($jwt)) {
     redirect(new moodle_url('/login/index.php'));
 }
 
-// ── Resolve the user's identity ──────────────────────────────────
+// Resolve the user's identity
 // Two routes, because providers differ. If the token is a JWT we read its claims directly.
 // If it is opaque — the normal OAuth 2.0 arrangement — we exchange it at the userinfo
 // endpoint. Previously only the first route existed, so an opaque token failed with
@@ -130,15 +148,19 @@ if ($payload === false) {
     if (is_array($claims)) {
         $payload = $claims;
         $identitysource = 'userinfo';
-        local_campion_log('sso_userinfo',
+        local_campion_log(
+            'sso_userinfo',
             'Token was not a verifiable JWT (' . $jwtreason . '); identity resolved from the '
-            . 'userinfo endpoint instead');
+            . 'userinfo endpoint instead'
+        );
     } else {
         // Both routes failed. Record each reason — they are different faults with different
         // fixes, and a single "invalid token" message distinguishes neither.
-        local_campion_log('sso_error',
+        local_campion_log(
+            'sso_error',
             'Could not establish identity. Token check: ' . ($jwtreason ?: 'unknown')
-            . '. Userinfo: ' . ($userinfofailure ?: 'not attempted'));
+            . '. Userinfo: ' . ($userinfofailure ?: 'not attempted')
+        );
 
         if (isloggedin()) {
             require_logout();
@@ -147,7 +169,7 @@ if ($payload === false) {
     }
 }
 
-// ── Verify the OpenID Connect nonce ───────────────────────────────
+// Verify the OpenID Connect nonce
 // Checked the same way as the CSRF state: only when both sides have one. We send a
 // nonce on every flow we start, but a provider is not obliged to echo it, and a
 // Campion-initiated launch has no prior session value at all. A nonce that comes
@@ -163,10 +185,10 @@ if (!empty($SESSION->campion_oauth_nonce)) {
     }
 }
 
-// ── Extract user info ─────────────────────────────────────────────
+// Extract user info.
 $email       = local_campion_email_from_claims($payload);
-$resource_id = isset($payload['resource_id']) ? $payload['resource_id'] : '';
-$page_id     = isset($payload['page_id'])     ? $payload['page_id']     : '';
+$resourceid = isset($payload['resource_id']) ? $payload['resource_id'] : '';
+$pageid     = isset($payload['page_id']) ? $payload['page_id'] : '';
 
 // Optional name claims, used only when auto-creating a Moodle account below.
 $claimfirst  = '';
@@ -200,13 +222,15 @@ if (empty($email)) {
 }
 
 if (empty($email)) {
-    local_campion_log('sso_error',
+    local_campion_log(
+        'sso_error',
         'No email address found in the ' . $identitysource . ' claims. Claims present: '
-        . implode(', ', array_keys($payload)));
+        . implode(', ', array_keys($payload))
+    );
     throw new moodle_exception('sso_no_email', 'local_campion');
 }
 
-// ── Handle already-authenticated user (per Campion security spec) ─
+// Handle already-authenticated user (per Campion security spec).
 if (isloggedin() && !isguestuser()) {
     if ($USER->email !== $email) {
         // Token is for a different user — sign out, then sign in as the new user.
@@ -220,15 +244,15 @@ if (isloggedin() && !isguestuser()) {
     } else {
         // Token is for the same user — just redirect to the requested resource.
         local_campion_log('sso_reauth', 'Same user re-authenticated via Campion SSO', $email, $USER->id);
-        $target = local_campion_resolve_resource_url($resource_id, $page_id);
+        $target = local_campion_resolve_resource_url($resourceid, $pageid);
         redirect($target);
     }
 }
 
-// ── Find Moodle user ──────────────────────────────────────────────
-$moodle_user = local_campion_find_moodle_user($email);
+// Find Moodle user.
+$moodleuser = local_campion_find_moodle_user($email);
 
-if (!$moodle_user) {
+if (!$moodleuser) {
     // The provisioning API records a Campion entitlement; it does not create Moodle accounts.
     // Where a site relies on Campion to provision its users outright, enabling the
     // sso_autocreate setting creates the account on first arrival. The token has already been
@@ -241,8 +265,8 @@ if (!$moodle_user) {
             'username'    => \core_text::strtolower($email),
             'email'       => $email,
             'firstname'   => ($claimfirst !== '') ? $claimfirst : 'Campion',
-            'lastname'    => ($claimlast !== '')  ? $claimlast  : 'User',
-            // 'manual' with a random, undisclosed password. Note that 'nologin' is NOT a
+            'lastname'    => ($claimlast !== '') ? $claimlast : 'User',
+            // Note: 'manual' with a random, undisclosed password. Note that 'nologin' is NOT a
             // workable alternative here: core_user::require_active_user() treats a 'nologin'
             // account as suspended (lib/classes/user.php), so completing a login throws and
             // SSO fails outright. The password is 32 random characters that are never stored
@@ -257,7 +281,7 @@ if (!$moodle_user) {
         ];
 
         $newuserid   = user_create_user($newuser, true, false);
-        $moodle_user = $DB->get_record('user', ['id' => $newuserid]);
+        $moodleuser = $DB->get_record('user', ['id' => $newuserid]);
 
         local_campion_log('sso_autocreate', 'Moodle account created on first Campion SSO login', $email, $newuserid);
     } else {
@@ -266,17 +290,17 @@ if (!$moodle_user) {
     }
 }
 
-// ── Ensure Campion user record exists ────────────────────────────
-$campion_user = local_campion_get_or_create_campion_user($email, [
-    'firstname' => $moodle_user->firstname,
-    'lastname'  => $moodle_user->lastname,
+// Ensure Campion user record exists.
+$campionuser = local_campion_get_or_create_campion_user($email, [
+    'firstname' => $moodleuser->firstname,
+    'lastname'  => $moodleuser->lastname,
 ]);
 
 // Mark as SSO-only and update last login time.
 global $DB;
 $DB->update_record('local_campion_users', (object)[
-    'id'           => $campion_user->id,
-    'moodleuserid' => $moodle_user->id,
+    'id'           => $campionuser->id,
+    'moodleuserid' => $moodleuser->id,
     'sso_only'     => 1,
     'lastssologin' => time(),
     'timemodified' => time(),
@@ -290,47 +314,46 @@ if (!empty($SESSION->campion_loginwantsurl)) {
 }
 unset($SESSION->campion_loginwantsurl);
 
-// ── Complete Moodle login ─────────────────────────────────────────
+// Complete Moodle login
 // Do NOT call \core\session\manager::write_close() here. It closes the session for writing,
 // and complete_user_login() then regenerates the session and writes $USER into it — into a
 // session that is already closed. The login appears to succeed and is even logged, but
 // nothing persists, so the user is bounced to the login page on the very next request.
-complete_user_login($moodle_user);
+complete_user_login($moodleuser);
 
-local_campion_log('sso_login', 'Campion SSO login successful', $email, $moodle_user->id);
+local_campion_log('sso_login', 'Campion SSO login successful', $email, $moodleuser->id);
 
-// ── Redirect to resource (or Moodle home) ─────────────────────────
+// Redirect to resource (or Moodle home)
 // A login-page flow (login.php) records where the visitor was originally headed.
 // Honour it unless the token named a specific resource, which is more specific.
 // Read before complete_user_login(), which regenerates the session id, and
 // consume it either way so it cannot leak into a later login.
-$target = local_campion_resolve_resource_url($resource_id, $page_id);
+$target = local_campion_resolve_resource_url($resourceid, $pageid);
 
-if (empty($resource_id) && !empty($loginwantsurl)) {
+if (empty($resourceid) && !empty($loginwantsurl)) {
     $target = new moodle_url($loginwantsurl);
 }
 
 redirect($target);
 
-// ─────────────────────────────────────────────────────────────────
 
 /**
  * Resolve the target URL after successful SSO login.
  * If a resource_id or page_id was provided in the JWT, build the Campion
  * launch URL; otherwise redirect to the Moodle dashboard.
  *
- * @param  string $resource_id
- * @param  string $page_id
+ * @param  string $resourceid
+ * @param  string $pageid
  * @return moodle_url
  */
-function local_campion_resolve_resource_url($resource_id, $page_id) {
+function local_campion_resolve_resource_url($resourceid, $pageid) {
     global $CFG;
-    if (!empty($resource_id)) {
+    if (!empty($resourceid)) {
         // Redirect to the student's Campion resources page so they can launch
         // the specific resource.
         return new moodle_url('/local/campion/resources.php', [
-            'isbn' => $resource_id,
-            'page' => $page_id,
+            'isbn' => $resourceid,
+            'page' => $pageid,
         ]);
     }
     return new moodle_url('/local/campion/resources.php');

@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Student Campion resources page — lists assigned ISBNs with launch links.
@@ -35,13 +43,13 @@ if (!local_campion_check_unlock()) {
 global $DB, $USER, $OUTPUT;
 
 // Find the campion_users record for the logged-in user.
-$campion_user = $DB->get_record('local_campion_users', ['email' => strtolower($USER->email)]);
+$campionuser = $DB->get_record('local_campion_users', ['email' => strtolower($USER->email)]);
 
 $subscriptions = [];
-if ($campion_user) {
+if ($campionuser) {
     $subscriptions = $DB->get_records(
         'local_campion_subscriptions',
-        ['campionuserid' => $campion_user->id, 'status' => 'active'],
+        ['campionuserid' => $campionuser->id, 'status' => 'active'],
         'timecreated DESC'
     );
 }
@@ -63,18 +71,18 @@ if (empty($subscriptions)) {
     ];
     $table->attributes = ['class' => 'generaltable table table-striped'];
 
-    $iam_url = local_campion_get_iam_url();
+    $iamurl = local_campion_get_iam_url();
 
     foreach ($subscriptions as $sub) {
         // Build a launch URL via Publisher-Initiated SSO.
-        $launch_url = new moodle_url('/local/campion/launch.php', ['isbn' => $sub->isbn]);
+        $launchurl = new moodle_url('/local/campion/launch.php', ['isbn' => $sub->isbn]);
 
         $table->data[] = [
             html_writer::tag('code', htmlspecialchars($sub->isbn)),
             htmlspecialchars($sub->productname ?: $sub->isbn),
             htmlspecialchars($sub->subscriptionperiod),
             html_writer::link(
-                $launch_url,
+                $launchurl,
                 get_string('launch_resource', 'local_campion'),
                 ['class' => 'btn btn-primary btn-sm', 'target' => '_blank']
             ),

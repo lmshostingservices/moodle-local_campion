@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Privacy provider for local_campion.
@@ -23,12 +31,21 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 
-defined('MOODLE_INTERNAL') || die();
-
+/**
+ * Provider.
+ *
+ * @package    local_campion
+ */
 class provider implements
     \core_privacy\local\metadata\provider,
-    \core_privacy\local\request\plugin\provider,
-    \core_privacy\local\request\core_userlist_provider {
+    \core_privacy\local\request\core_userlist_provider,
+    \core_privacy\local\request\plugin\provider {
+    /**
+     * Get metadata.
+     *
+     * @param collection $collection
+     * @return collection
+     */
     public static function get_metadata(collection $collection): collection {
         $collection->add_database_table('local_campion_users', [
             'email'     => 'privacy:metadata:local_campion_users:email',
@@ -54,12 +71,23 @@ class provider implements
         return $collection;
     }
 
+    /**
+     * Get contexts for userid.
+     *
+     * @param int $userid
+     * @return contextlist
+     */
     public static function get_contexts_for_userid(int $userid): contextlist {
         $contextlist = new contextlist();
         $contextlist->add_system_context();
         return $contextlist;
     }
 
+    /**
+     * Get users in context.
+     *
+     * @param userlist $userlist
+     */
     public static function get_users_in_context(userlist $userlist): void {
         global $DB;
         $context = $userlist->get_context();
@@ -70,6 +98,11 @@ class provider implements
         $userlist->add_from_sql('id', $sql, []);
     }
 
+    /**
+     * Export user data.
+     *
+     * @param approved_contextlist $contextlist
+     */
     public static function export_user_data(approved_contextlist $contextlist): void {
         global $DB;
         $user = $contextlist->get_user();
@@ -92,6 +125,11 @@ class provider implements
         );
     }
 
+    /**
+     * Delete data for all users in context.
+     *
+     * @param \context $context
+     */
     public static function delete_data_for_all_users_in_context(\context $context): void {
         global $DB;
         if (!($context instanceof \context_system)) {
@@ -102,6 +140,11 @@ class provider implements
         $DB->delete_records('local_campion_users');
     }
 
+    /**
+     * Delete data for user.
+     *
+     * @param approved_contextlist $contextlist
+     */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
         global $DB;
         $user = $contextlist->get_user();
@@ -114,6 +157,11 @@ class provider implements
         $DB->delete_records('local_campion_users', ['id' => $cu->id]);
     }
 
+    /**
+     * Delete data for users.
+     *
+     * @param approved_userlist $userlist
+     */
     public static function delete_data_for_users(approved_userlist $userlist): void {
         global $DB;
         foreach ($userlist->get_userids() as $userid) {

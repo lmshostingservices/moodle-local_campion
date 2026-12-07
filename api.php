@@ -1,4 +1,18 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 // require_login() — deliberately omitted: this endpoint uses its own authentication or is not a user-facing web page.
 // This file is part of Moodle - http://moodle.org/
 //
@@ -32,37 +46,37 @@ require_once(__DIR__ . '/lib.php');
 
 header('Content-Type: application/json');
 
-// ── Feature gate ─────────────────────────────────────────────────
+// Feature gate.
 if (!local_campion_is_enabled()) {
     http_response_code(503);
     echo json_encode(['success' => false, 'error' => 'Campion integration is disabled']);
     exit;
 }
 
-// ── API key authentication ────────────────────────────────────────
-$allowed_key = local_campion_get_provision_api_key();
-if (empty($allowed_key)) {
+// API key authentication.
+$allowedkey = local_campion_get_provision_api_key();
+if (empty($allowedkey)) {
     http_response_code(503);
     echo json_encode(['success' => false, 'error' => 'Provisioning API key not configured']);
     exit;
 }
 
-$provided_key = '';
+$providedkey = '';
 $headerkey = local_campion_api_request_header('HTTP_X_CAMPION_API_KEY');
 if ($headerkey !== '') {
     // Trim: some HTTP clients (notably HTTPAPI on IBM i) leave trailing CR/space on headers.
-    $provided_key = trim($headerkey);
+    $providedkey = trim($headerkey);
 } else {
-    $provided_key = trim(optional_param('api_key', '', PARAM_TEXT));
+    $providedkey = trim(optional_param('api_key', '', PARAM_TEXT));
 }
 
-if (!hash_equals($allowed_key, $provided_key)) {
+if (!hash_equals($allowedkey, $providedkey)) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Invalid API key']);
     exit;
 }
 
-// ── Parse request body ───────────────────────────────────────────
+// Parse request body
 // A request either carries a body (the documented POST transport) or it does not (a GET used
 // for a quick manual check). Keying off the body itself rather than the HTTP verb keeps the
 // branch honest — a POST with an empty body is handled exactly like a GET, which is what we
@@ -111,7 +125,6 @@ if ($hasbody && $action === '' && $jsonerror !== null) {
 $action = local_campion_api_canonical_action($action);
 
 switch ($action) {
-
     case 'Ping':
         api_ping($body, $rawbody, $jsonerror);
         break;
@@ -158,9 +171,8 @@ switch ($action) {
         exit;
 }
 
-// ─────────────────────────────────────────────────────────────────
 // Request parsing helpers
-// ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────.
 
 /**
  * Read a single HTTP request header.
@@ -281,11 +293,11 @@ function local_campion_api_parse_body($raw, &$jsonerror = null) {
     // Path 2: JSON delimited with typographic quotes. Substitute the ASCII equivalents and
     // retry. Only accepted if the result parses cleanly, so this cannot corrupt valid input.
     $smartquotes = [
-        "\xE2\x80\x9C" => '"',  // U+201C left double quotation mark
-        "\xE2\x80\x9D" => '"',  // U+201D right double quotation mark
-        "\xE2\x80\x98" => '"',  // U+2018 left single quotation mark
-        "\xE2\x80\x99" => '"',  // U+2019 right single quotation mark
-        "\xC2\xA0"     => ' ',  // U+00A0 non-breaking space
+        "\xE2\x80\x9C" => '"', // U+201C left double quotation mark.
+        "\xE2\x80\x9D" => '"', // U+201D right double quotation mark.
+        "\xE2\x80\x98" => '"', // U+2018 left single quotation mark.
+        "\xE2\x80\x99" => '"', // U+2019 right single quotation mark.
+        "\xC2\xA0"     => ' ', // U+00A0 non-breaking space.
     ];
     $repaired = strtr($trimmed, $smartquotes);
     if ($repaired !== $trimmed) {
@@ -301,7 +313,7 @@ function local_campion_api_parse_body($raw, &$jsonerror = null) {
     $parsed = [];
     parse_str($trimmed, $parsed);
     if (!empty($parsed)) {
-        // parse_str() never fails, so only trust it if it produced something action-shaped.
+        // Parse_str() never fails, so only trust it if it produced something action-shaped.
         foreach ($parsed as $k => $v) {
             if (is_string($k) && strcasecmp($k, 'action') === 0 && $v !== '') {
                 return $parsed;
@@ -391,9 +403,8 @@ function local_campion_api_canonical_action($action) {
     return isset($known[$key]) ? $known[$key] : (string)$action;
 }
 
-// ─────────────────────────────────────────────────────────────────
 // Action handlers
-// ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────.
 
 /**
  * Connectivity and payload diagnostic.
@@ -403,6 +414,10 @@ function local_campion_api_canonical_action($action) {
  * of bytes that arrived, which is the usual cause of an upstream 400 from nginx.
  *
  * Only field *names* are echoed, never values, so this is safe to run against production.
+ *
+ * @param \stdClass $data
+ * @param mixed $rawbody
+ * @param mixed $jsonerror
  */
 function api_ping($data, $rawbody, $jsonerror) {
     global $DB;
@@ -441,6 +456,11 @@ function api_ping($data, $rawbody, $jsonerror) {
     ]);
 }
 
+/**
+ * Api get product.
+ *
+ * @param \stdClass $data
+ */
 function api_get_product($data) {
     global $DB;
 
@@ -465,6 +485,9 @@ function api_get_product($data) {
     ]);
 }
 
+/**
+ * Api get active products.
+ */
 function api_get_active_products() {
     global $DB;
 
@@ -481,6 +504,11 @@ function api_get_active_products() {
     echo json_encode(['success' => true, 'products' => $list]);
 }
 
+/**
+ * Api get user.
+ *
+ * @param \stdClass $data
+ */
 function api_get_user($data) {
     global $DB;
 
@@ -534,6 +562,11 @@ function api_get_user($data) {
     ]);
 }
 
+/**
+ * Api create user.
+ *
+ * @param \stdClass $data
+ */
 function api_create_user($data) {
     global $DB;
 
@@ -642,7 +675,8 @@ function api_create_user($data) {
             }
         }
 
-        local_campion_log('update_user', 'Updated via CreateUser (email: ' . $email . ', acaraId: ' . ($acaraid ?: 'none') . ')', $email);
+        local_campion_log('update_user', 'Updated via CreateUser (email: ' . $email . ', acaraId: ' . ($acaraid ?:
+            'none') . ')', $email);
         echo json_encode([
             'success' => true,
             'created' => false,
@@ -656,11 +690,11 @@ function api_create_user($data) {
     $cu = (object)[
         'email'        => $email,
         'firstname'    => $firstname !== null ? clean_param($firstname, PARAM_TEXT) : '',
-        'lastname'     => $surname   !== null ? clean_param($surname,   PARAM_TEXT) : '',
-        'school'       => $school    !== null ? clean_param($school,    PARAM_TEXT) : '',
-        'acaraid'      => $acaraid   !== ''   ? clean_param($acaraid,   PARAM_ALPHANUMEXT) : null,
+        'lastname'     => $surname !== null ? clean_param($surname, PARAM_TEXT) : '',
+        'school'       => $school !== null ? clean_param($school, PARAM_TEXT) : '',
+        'acaraid'      => $acaraid !== '' ? clean_param($acaraid, PARAM_ALPHANUMEXT) : null,
         'yearlevel'    => $yearlevel !== null ? clean_param($yearlevel, PARAM_TEXT) : '',
-        'role'         => $role      !== null ? clean_param($role,      PARAM_TEXT) : 'student',
+        'role'         => $role !== null ? clean_param($role, PARAM_TEXT) : 'student',
         'campionid'    => null,
         'sso_only'     => 0,
         'timecreated'  => $now,
@@ -674,7 +708,8 @@ function api_create_user($data) {
     }
 
     $cu->id = $DB->insert_record('local_campion_users', $cu);
-    local_campion_log('create_user', 'User created via provisioning API (email: ' . $email . ', acaraId: ' . ($acaraid ?: 'none') . ')', $email);
+    local_campion_log('create_user', 'User created via provisioning API (email: ' . $email . ', acaraId: ' . ($acaraid ?:
+        'none') . ')', $email);
 
     echo json_encode([
         'success' => true,
@@ -685,6 +720,11 @@ function api_create_user($data) {
     ]);
 }
 
+/**
+ * Api update user.
+ *
+ * @param \stdClass $data
+ */
 function api_update_user($data) {
     global $DB;
 
@@ -773,6 +813,11 @@ function api_update_user($data) {
     ]);
 }
 
+/**
+ * Api delete user.
+ *
+ * @param \stdClass $data
+ */
 function api_delete_user($data) {
     global $DB;
 
@@ -812,6 +857,11 @@ function api_delete_user($data) {
     echo json_encode(['success' => true, 'message' => 'User deleted']);
 }
 
+/**
+ * Api create subscription.
+ *
+ * @param \stdClass $data
+ */
 function api_create_subscription($data) {
     global $DB;
 
@@ -902,6 +952,11 @@ function api_create_subscription($data) {
     echo json_encode(['success' => true, 'created' => true, 'message' => 'Subscription created']);
 }
 
+/**
+ * Api edit subscription.
+ *
+ * @param \stdClass $data
+ */
 function api_edit_subscription($data) {
     global $DB;
 
@@ -933,9 +988,7 @@ function api_edit_subscription($data) {
     $chargeable = local_campion_api_field($data, 'chargeable');
 
     if ($period !== null) {
-
         $sub->subscriptionperiod = clean_param($period, PARAM_TEXT);
-
     }
     if ($status !== null) {
         $sub->status = clean_param($status, PARAM_TEXT);
@@ -951,6 +1004,11 @@ function api_edit_subscription($data) {
     echo json_encode(['success' => true, 'message' => 'Subscription updated']);
 }
 
+/**
+ * Api delete subscription.
+ *
+ * @param \stdClass $data
+ */
 function api_delete_subscription($data) {
     global $DB;
 

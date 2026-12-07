@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Publisher-Initiated SSO — redirects authenticated Moodle users to Campion.
@@ -60,8 +68,8 @@ if (!local_campion_check_unlock()) {
     throw new moodle_exception('notunlocked', 'local_campion');
 }
 
-$redirect_uri = $CFG->wwwroot . '/local/campion/sso.php';
-$auth_url     = local_campion_build_auth_url($USER->email, $state, $redirect_uri, [
+$redirecturi = $CFG->wwwroot . '/local/campion/sso.php';
+$authurl     = local_campion_build_auth_url($USER->email, $state, $redirecturi, [
     'nonce'   => $nonce,
     'acaraid' => $acaraid,
 ]);
@@ -73,4 +81,4 @@ local_campion_log(
     $USER->id
 );
 
-redirect($auth_url);
+redirect($authurl);

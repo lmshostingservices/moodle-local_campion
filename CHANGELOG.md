@@ -10,7 +10,7 @@ Moodle numeric version (`$plugin->version` in `version.php`), shown in parenthes
 ## v1.0.24 — 2026-12-07 (2026120700)
 
 ### Changed
-- Supports Moodle 5.3. The declared supported range now runs to Moodle 5.3 (tested on 5.3.2), so the plugins overview no longer warns that this plugin does not support the site's Moodle version. No other changes; nothing to do after upgrading.
+- Supports Moodle 5.3. The declared supported range now runs to Moodle 5.3 (tested on 5.3.2), so the plugins overview no longer warns that this plugin does not support the site's Moodle version. Also tidies the code so it passes Moodle's own plugin checks (code style, documentation and build files only; no change to how it works). Nothing to do after upgrading.
 
 ## v1.0.23 — 2026-10-15 (2026101501)
 
