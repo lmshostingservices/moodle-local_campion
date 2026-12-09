@@ -7,6 +7,28 @@ Moodle numeric version (`$plugin->version` in `version.php`), shown in parenthes
 
 ---
 
+## v1.0.25 — 2026-12-09 (2026120900)
+
+### Added
+- **Demo mode** (Site administration → Plugins → Local plugins → Campion Integration). Try
+  "Log in with Campion" and resource launch without a Campion account: a demo sign-in page on
+  your own site stands in for Campion, and an **Add demo data** button in the Integration
+  Manager adds demo products, users and subscriptions. Demo sign-in only accepts addresses at
+  example.com, example.org and example.net, and demo tokens are refused once demo mode is off.
+  Off by default.
+
+### Changed
+- The privacy declaration now covers every column of the activity log (user, email, IP address,
+  time) and the email address sent to Campion's sign-in service; a data export now includes the
+  user's subscriptions and activity log entries.
+- Every message on the Integration Manager and licence status pages now comes from the language
+  file, so it can be translated. Setting names use sentence case.
+- Branding: "AI Grader" replaced with "LMS Labs".
+- The subscriptions list uses Moodle's database paging instead of a raw `LIMIT`.
+- README: new Summary, Description, Demo mode and outside services sections.
+
+Nothing to do after upgrading. Demo mode stays off unless you turn it on.
+
 ## v1.0.24 — 2026-12-07 (2026120700)
 
 ### Changed

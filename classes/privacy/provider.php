@@ -18,7 +18,7 @@
  * Privacy provider for local_campion.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -64,9 +64,19 @@ class provider implements
         ], 'privacy:metadata:local_campion_subscriptions');
 
         $collection->add_database_table('local_campion_logs', [
+            'userid' => 'privacy:metadata:local_campion_logs:userid',
+            'email'  => 'privacy:metadata:local_campion_logs:email',
             'event'  => 'privacy:metadata:local_campion_logs:event',
             'detail' => 'privacy:metadata:local_campion_logs:detail',
+            'ip'     => 'privacy:metadata:local_campion_logs:ip',
+            'timecreated' => 'privacy:metadata:local_campion_logs:timecreated',
         ], 'privacy:metadata:local_campion_logs');
+
+        // Signing in with Campion and launching a resource send the user's email address to
+        // Campion's sign-in service as a login hint.
+        $collection->add_external_location_link('campion_iam', [
+            'email' => 'privacy:metadata:campion_iam:email',
+        ], 'privacy:metadata:campion_iam');
 
         return $collection;
     }
@@ -78,8 +88,14 @@ class provider implements
      * @return contextlist
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
+        global $DB;
         $contextlist = new contextlist();
-        $contextlist->add_system_context();
+        if (
+            $DB->record_exists('local_campion_users', ['moodleuserid' => $userid])
+            || $DB->record_exists('local_campion_logs', ['userid' => $userid])
+        ) {
+            $contextlist->add_system_context();
+        }
         return $contextlist;
     }
 
@@ -96,6 +112,8 @@ class provider implements
         }
         $sql = 'SELECT moodleuserid AS id FROM {local_campion_users} WHERE moodleuserid IS NOT NULL';
         $userlist->add_from_sql('id', $sql, []);
+        $sql = 'SELECT userid AS id FROM {local_campion_logs} WHERE userid IS NOT NULL';
+        $userlist->add_from_sql('id', $sql, []);
     }
 
     /**
@@ -106,11 +124,50 @@ class provider implements
     public static function export_user_data(approved_contextlist $contextlist): void {
         global $DB;
         $user = $contextlist->get_user();
+        $context = \context_system::instance();
+        $logs = $DB->get_records(
+            'local_campion_logs',
+            ['userid' => $user->id],
+            'timecreated ASC',
+            'id, email, event, detail, ip, timecreated'
+        );
+        if ($logs) {
+            writer::with_context($context)->export_data(
+                [get_string('pluginname', 'local_campion'), get_string('tab_logs', 'local_campion')],
+                (object)['logs' => array_values(array_map(function ($log) {
+                    return [
+                        'email' => $log->email,
+                        'event' => $log->event,
+                        'detail' => $log->detail,
+                        'ip' => $log->ip,
+                        'time' => \core_privacy\local\request\transform::datetime($log->timecreated),
+                    ];
+                }, $logs))]
+            );
+        }
         $cu   = $DB->get_record('local_campion_users', ['moodleuserid' => $user->id]);
         if (!$cu) {
             return;
         }
-        $context = \context_system::instance();
+        $subs = $DB->get_records(
+            'local_campion_subscriptions',
+            ['campionuserid' => $cu->id],
+            'timecreated ASC',
+            'id, isbn, productname, subscriptionperiod, status'
+        );
+        if ($subs) {
+            writer::with_context($context)->export_data(
+                [get_string('pluginname', 'local_campion'), get_string('tab_subscriptions', 'local_campion')],
+                (object)['subscriptions' => array_values(array_map(function ($sub) {
+                    return [
+                        'isbn' => $sub->isbn,
+                        'product' => $sub->productname,
+                        'period' => $sub->subscriptionperiod,
+                        'status' => $sub->status,
+                    ];
+                }, $subs))]
+            );
+        }
         writer::with_context($context)->export_data(
             [get_string('pluginname', 'local_campion')],
             (object)[
@@ -148,12 +205,12 @@ class provider implements
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
         global $DB;
         $user = $contextlist->get_user();
+        $DB->delete_records('local_campion_logs', ['userid' => $user->id]);
         $cu   = $DB->get_record('local_campion_users', ['moodleuserid' => $user->id]);
         if (!$cu) {
             return;
         }
         $DB->delete_records('local_campion_subscriptions', ['campionuserid' => $cu->id]);
-        $DB->delete_records('local_campion_logs', ['userid' => $user->id]);
         $DB->delete_records('local_campion_users', ['id' => $cu->id]);
     }
 
@@ -165,12 +222,12 @@ class provider implements
     public static function delete_data_for_users(approved_userlist $userlist): void {
         global $DB;
         foreach ($userlist->get_userids() as $userid) {
+            $DB->delete_records('local_campion_logs', ['userid' => $userid]);
             $cu = $DB->get_record('local_campion_users', ['moodleuserid' => $userid]);
             if (!$cu) {
                 continue;
             }
             $DB->delete_records('local_campion_subscriptions', ['campionuserid' => $cu->id]);
-            $DB->delete_records('local_campion_logs', ['userid' => $userid]);
             $DB->delete_records('local_campion_users', ['id' => $cu->id]);
         }
     }

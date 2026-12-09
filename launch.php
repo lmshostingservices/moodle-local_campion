@@ -22,7 +22,7 @@
  * with their email as a login_hint.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -48,6 +48,7 @@ if (!local_campion_is_enabled()) {
 // skips verification, so for as long as the write happened after the gate the
 // CSRF check was never actually performed on this flow.
 global $SESSION, $DB;
+$isbn = optional_param('isbn', '', PARAM_ALPHANUMEXT);
 $state = bin2hex(random_bytes(16));
 $SESSION->campion_oauth_state = $state;
 
@@ -72,6 +73,7 @@ $redirecturi = $CFG->wwwroot . '/local/campion/sso.php';
 $authurl     = local_campion_build_auth_url($USER->email, $state, $redirecturi, [
     'nonce'   => $nonce,
     'acaraid' => $acaraid,
+    'isbn'    => $isbn,
 ]);
 
 local_campion_log(

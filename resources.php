@@ -18,7 +18,7 @@
  * Student Campion resources page — lists assigned ISBNs with launch links.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -56,7 +56,6 @@ if ($campionuser) {
 
 echo $OUTPUT->header();
 
-echo html_writer::tag('h2', get_string('resources', 'local_campion'));
 echo html_writer::tag('p', get_string('resources_desc', 'local_campion'), ['class' => 'text-muted']);
 
 if (empty($subscriptions)) {

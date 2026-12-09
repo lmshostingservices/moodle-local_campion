@@ -27,7 +27,7 @@ namespace local_campion\hook;
  * matches whatever the site theme does with the native providers.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class output {

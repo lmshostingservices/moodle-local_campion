@@ -1,14 +1,68 @@
-# local_campion — Campion Education Integration
+# Campion Integration (local_campion)
 
-A Moodle local plugin that connects a Moodle site to Campion Education: provisioning of users
-and product subscriptions over a REST API, and single sign-on from the Campion platform.
+## Summary
 
-- **Component:** `local_campion`
-- **Directory:** `local/campion`
-- **Requires:** Moodle 4.0 or later (tested to 5.x)
+Connects a Moodle™ site to Campion Education: Campion provisions learners and their
+digital resource subscriptions over a REST API, and learners sign in with their Campion
+account and open their Campion resources from Moodle.
+
+## Description
+
+Campion Education supplies print and digital learning resources to Australian schools. This
+plugin is the Moodle side of that connection:
+
+- **Provisioning API.** Campion's platform calls `local/campion/api.php` to create, update and
+  remove learner records and their product subscriptions (by ISBN), scoped by the school's
+  ACARA ID so campuses that share a name stay apart.
+- **Single sign-on.** A "Log in with Campion" option on the Moodle login page, Campion-started
+  sign-in, and a resource launch from inside Moodle, all using OAuth 2.0 / OpenID Connect with
+  signed, expiring, single-use tokens.
+- **My Campion resources.** Learners see the resources they are subscribed to and open them
+  with one click.
+- **Integration Manager.** Administrators register products, see provisioned users and
+  subscriptions, and read an activity log of every sign-in and API call.
+- **Demo mode.** Try sign-in and resource launch without a Campion account (see below).
+
+- **Component:** `local_campion` (installs to `local/campion`)
+- **Requires:** Moodle 4.0 or later, tested on 4.4 to 5.3
 - **Licence:** GNU GPL v3 or later
+- **Documentation:** https://lms-labs.com/docs/campion-integration
+- **Issues:** https://github.com/lmshostingservices/moodle-local_campion/issues
 
-See `CHANGELOG.md` for the release history.
+### What you need
+
+- A Campion Education account for your school, which gives you the OAuth client ID and secret
+  and the provisioning API key. Contact Campion Education to set this up.
+- An LMS Labs licence for this plugin. The plugin checks it with lms-labs.com using the site ID
+  and API key from the LMS Labs settings plugin (`local_aiconfig`). Sending the site ID and API
+  key is the only data that goes to lms-labs.com; no user data is sent there.
+
+Campion is a trademark of its owner. This plugin is made by LMS Labs and is not an official
+Campion Education product. Moodle™ is a registered trademark of Moodle Pty Ltd.
+
+---
+
+## Demo mode
+
+Demo mode lets an administrator, or a Moodle Marketplace reviewer, try the whole sign-in and
+resource launch flow without a Campion account.
+
+1. Go to **Site administration → Plugins → Local plugins → Campion Integration**, tick
+   **Demo mode** and **Create Moodle accounts on first SSO login**, and save.
+2. Open **Campion Integration Manager** and press **Add demo data**. This adds three demo
+   products, three provisioned users at `example.com` and their subscriptions.
+3. Log out, and on the login page choose **Log in with Campion**. A demo sign-in page on your
+   own site stands in for Campion. Pick a demo user.
+4. You arrive at **My Campion resources**, signed in as that user, with their subscriptions.
+
+The demo page issues a token signed the same way Campion signs one, and `sso.php` checks it
+with the same signature, expiry, replay and nonce checks. Only addresses at `example.com`,
+`example.org` and `example.net` (reserved for examples, so no real person has one) can sign in
+this way, and demo tokens are refused as soon as demo mode is off. Leave demo mode off on a
+live site. A real client secret, once entered, is always used instead of the demo one.
+
+The provisioning API can be tried at the same time: set a **Provisioning API key** and send
+`{"action":"Ping"}` to `local/campion/api.php` with the `X-Campion-API-Key` header.
 
 ---
 
@@ -209,6 +263,14 @@ method is not an alternative: core treats such accounts as suspended, and login 
 ## Privacy
 
 The plugin stores user email, name, school, ACARA ID, year level, role, subscription records
-and an activity log. All are declared through Moodle's privacy API in
-`classes/privacy/provider.php` and are exported and deleted through the standard privacy
-subsystem.
+and an activity log (with the IP address of each request). All are declared through Moodle's
+privacy API in `classes/privacy/provider.php` and are exported and deleted through the standard
+privacy subsystem.
+
+Outside services:
+
+- **Campion Education's sign-in service** receives the user's email address as a sign-in hint
+  when they choose "Log in with Campion" or launch a resource. This is declared in the privacy
+  API. In demo mode nothing is sent to Campion.
+- **lms-labs.com** receives this site's LMS Labs site ID and API key to check the plugin
+  licence. No user data is sent.

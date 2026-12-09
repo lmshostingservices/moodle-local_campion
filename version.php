@@ -18,15 +18,15 @@
  * Version information for local_campion.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_campion';
-$plugin->version   = 2026120700;
-$plugin->release   = '1.0.24'; // Declares Moodle 5.3 support.
+$plugin->version   = 2026120900;
+$plugin->release   = '1.0.25'; // Demo mode for trying sign-in without a Campion account.
 $plugin->requires  = 2022041900; // Moodle 4.0+.
 $plugin->supported = [400, 503]; // Moodle 4.0 to 5.3.
 $plugin->maturity  = MATURITY_STABLE;

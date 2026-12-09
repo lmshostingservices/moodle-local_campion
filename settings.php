@@ -18,7 +18,7 @@
  * Admin settings for local_campion.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -50,6 +50,16 @@ if ($hassiteconfig) {
         get_string('enabled', 'local_campion'),
         get_string('enabled_desc', 'local_campion'),
         1
+    ));
+
+    // Demo mode
+    // Lets an administrator or a reviewer try sign-in and resource launch without a Campion
+    // account. Off by default; only reserved example.com/.org/.net addresses can sign in.
+    $settings->add(new admin_setting_configcheckbox(
+        'local_campion/demomode',
+        get_string('demomode', 'local_campion'),
+        get_string('demomode_desc', 'local_campion'),
+        0
     ));
 
     // Section heading.
