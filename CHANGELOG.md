@@ -7,6 +7,12 @@ Moodle numeric version (`$plugin->version` in `version.php`), shown in parenthes
 
 ---
 
+## v1.0.26 — 2026-12-09 (2026120901)
+
+### Changed
+- Marks the demo sign-in page as a documented public page for the LMS Labs release checks. No
+  change to how the plugin works. 1.0.25 was never released; its changes are listed below.
+
 ## v1.0.25 — 2026-12-09 (2026120900)
 
 ### Added
