@@ -18,7 +18,7 @@
  * Admin management page for local_campion.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -131,9 +131,9 @@ if ($action === 'bulk_products' && confirm_sesskey()) {
         }
     }
 
-    $msg = "Products imported: $added added, $updated updated";
+    $msg = get_string('products_imported', 'local_campion', (object)['added' => $added, 'updated' => $updated]);
     if (!empty($skipped)) {
-        $msg .= ', ' . count($skipped) . ' line(s) skipped';
+        $msg .= ' ' . get_string('products_skipped', 'local_campion', count($skipped));
     }
     redirect(
         new moodle_url('/local/campion/manage.php', ['tab' => 'products']),
@@ -141,6 +141,20 @@ if ($action === 'bulk_products' && confirm_sesskey()) {
         null,
         empty($skipped) ? \core\output\notification::NOTIFY_SUCCESS
                         : \core\output\notification::NOTIFY_WARNING
+    );
+}
+
+// Action: add demo records (demo mode only).
+if ($action === 'demo_seed' && confirm_sesskey()) {
+    if (!\local_campion\local\demo::is_enabled()) {
+        throw new moodle_exception('demo_disabled', 'local_campion');
+    }
+    $added = \local_campion\local\demo::seed();
+    redirect(
+        new moodle_url('/local/campion/manage.php'),
+        get_string('demo_seeded', 'local_campion', $added),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
     );
 }
 
@@ -164,19 +178,20 @@ if (!$unlocked) {
 
     echo html_writer::start_tag('div', ['class' => 'alert alert-info']);
     if (!empty($diag['action'])) {
-        echo html_writer::tag('p', html_writer::tag('strong', 'What to do: ') . $diag['action']);
+        $whattodo = html_writer::tag('strong', get_string('diag_whattodo', 'local_campion') . ' ');
+        echo html_writer::tag('p', $whattodo . $diag['action']);
     }
     echo html_writer::start_tag('ul', ['class' => 'mb-2']);
-    echo html_writer::tag('li', 'Site ID: ' . ($diag['site_id']['present']
-        ? 'configured (from ' . htmlspecialchars($diag['site_id']['source']) . ')'
-        : '<strong>not configured</strong>'));
-    echo html_writer::tag('li', 'API key: ' . ($diag['api_key']['present']
-        ? 'configured (from ' . htmlspecialchars($diag['api_key']['source']) . ')'
-        : '<strong>not configured</strong>'));
-    echo html_writer::tag('li', 'Plugin ID queried: ' . htmlspecialchars($diag['plugin_id'])
-        . ' (component local_campion)');
-    echo html_writer::tag('li', 'Licence server: '
-        . ($diag['http_status'] === null ? 'not contacted' : 'HTTP ' . (int)$diag['http_status']));
+    foreach (['site_id' => 'diag_siteid', 'api_key' => 'diag_apikey'] as $key => $label) {
+        $value = $diag[$key]['present']
+            ? get_string('diag_configured', 'local_campion', s($diag[$key]['source']))
+            : html_writer::tag('strong', get_string('diag_notconfigured', 'local_campion'));
+        echo html_writer::tag('li', get_string($label, 'local_campion') . ' ' . $value);
+    }
+    echo html_writer::tag('li', get_string('diag_pluginid', 'local_campion', s($diag['plugin_id'])));
+    echo html_writer::tag('li', get_string('diag_server', 'local_campion') . ' '
+        . ($diag['http_status'] === null ? get_string('diag_notcontacted', 'local_campion')
+            : 'HTTP ' . (int)$diag['http_status']));
     echo html_writer::end_tag('ul');
 
     // Re-checking status is a GET against the licence server. It cannot spend credits, and
@@ -184,13 +199,12 @@ if (!$unlocked) {
     $recheck = new moodle_url('/local/campion/manage.php', ['recheck' => 1]);
     echo html_writer::link(
         $recheck,
-        'Check licence status again',
+        get_string('diag_recheck', 'local_campion'),
         ['class' => 'btn btn-secondary btn-sm']
     );
     echo html_writer::tag(
         'p',
-        'Checking status never purchases a licence and never spends credits. '
-        . 'Entitlements are granted in the LMS Labs Plugin Manager.',
+        get_string('diag_recheck_desc', 'local_campion'),
         ['class' => 'text-muted mt-2 mb-0']
     );
     echo html_writer::end_tag('div');
@@ -233,9 +247,9 @@ if ($tab === 'overview') {
     echo html_writer::start_tag('div', ['class' => 'row mb-4']);
     foreach (
         [
-        ['Users Provisioned', $numusers, 'primary'],
-        ['Active Subscriptions', $numsubs, 'success'],
-        ['Active Products', $numprods, 'info'],
+        [get_string('stat_users', 'local_campion'), $numusers, 'primary'],
+        [get_string('stat_subscriptions', 'local_campion'), $numsubs, 'success'],
+        [get_string('stat_products', 'local_campion'), $numprods, 'info'],
         ] as [$label, $val, $colour]
     ) {
         echo html_writer::start_tag('div', ['class' => 'col-md-4']);
@@ -251,25 +265,52 @@ if ($tab === 'overview') {
 
     echo html_writer::start_tag('div', ['class' => 'card mb-3']);
     echo html_writer::start_tag('div', ['class' => 'card-header']);
-    echo html_writer::tag('h5', 'Configuration Status', ['class' => 'm-0']);
+    echo html_writer::tag('h5', get_string('config_status', 'local_campion'), ['class' => 'm-0']);
     echo html_writer::end_tag('div');
     echo html_writer::start_tag('div', ['class' => 'card-body']);
     $badge = $configured
-        ? html_writer::tag('span', 'Configured', ['class' => 'badge badge-success'])
-        : html_writer::tag('span', 'Incomplete — set Client ID and Secret in Settings', ['class' => 'badge badge-warning']);
-    echo html_writer::tag('p', 'OAuth credentials: ' . $badge);
-    echo html_writer::tag('p', 'IAM URL: <code>' . htmlspecialchars($iamurl) . '</code>');
+        ? html_writer::tag('span', get_string('config_ok', 'local_campion'), ['class' => 'badge badge-success bg-success'])
+        : html_writer::tag('span', get_string('config_incomplete', 'local_campion'), ['class' => 'badge badge-warning bg-warning']);
+    echo html_writer::tag('p', get_string('config_oauth', 'local_campion') . ' ' . $badge);
+    echo html_writer::tag('p', get_string('iam_url', 'local_campion') . ': ' . html_writer::tag('code', s($iamurl)));
     $distinctacara = $DB->count_records_select('local_campion_users', "acaraid IS NOT NULL AND acaraid <> ''");
-    echo html_writer::tag('p', 'Default ACARA ID: <code>' . htmlspecialchars($acaraid ?: '(not set — sent per user)') . '</code>');
-    echo html_writer::tag('p', 'Users with an ACARA ID: <code>' . $distinctacara . ' / ' . $numusers . '</code>');
-    echo html_writer::tag('p', 'SSO Callback URL (share with Campion):');
+    echo html_writer::tag('p', get_string('acara_id', 'local_campion') . ': '
+        . html_writer::tag('code', s($acaraid ?: get_string('config_acara_notset', 'local_campion'))));
+    echo html_writer::tag('p', get_string('config_acara_users', 'local_campion') . ' '
+        . html_writer::tag('code', $distinctacara . ' / ' . $numusers));
+    echo html_writer::tag('p', get_string('config_ssourl', 'local_campion'));
     echo html_writer::tag('pre', htmlspecialchars($ssourl), ['class' => 'bg-light p-2']);
-    echo html_writer::tag('p', 'Provisioning API URL (share with Campion):');
+    echo html_writer::tag('p', get_string('config_apiurl', 'local_campion'));
     echo html_writer::tag('pre', htmlspecialchars($apiurl), ['class' => 'bg-light p-2']);
     $settingsurl = new moodle_url('/admin/settings.php', ['section' => 'local_campion']);
-    echo html_writer::link($settingsurl, 'Go to Settings', ['class' => 'btn btn-outline-primary btn-sm']);
+    echo html_writer::link(
+        $settingsurl,
+        get_string('config_gotosettings', 'local_campion'),
+        ['class' => 'btn btn-outline-primary btn-sm']
+    );
     echo html_writer::end_tag('div');
     echo html_writer::end_tag('div');
+
+    if (\local_campion\local\demo::is_enabled()) {
+        echo html_writer::start_tag('div', ['class' => 'card mb-3 border-warning']);
+        echo html_writer::start_tag('div', ['class' => 'card-body']);
+        echo html_writer::tag('h5', get_string('demomode', 'local_campion'), ['class' => 'card-title']);
+        echo html_writer::tag('p', get_string('demo_manage_desc', 'local_campion'));
+        echo html_writer::start_tag('form', ['method' => 'post', 'action' => $PAGE->url->out_omit_querystring(),
+            'class' => 'd-inline']);
+        echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+        echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'demo_seed']);
+        $seedlabel = get_string('demo_seed', 'local_campion');
+        echo html_writer::tag('button', $seedlabel, ['type' => 'submit', 'class' => 'btn btn-warning btn-sm']);
+        echo html_writer::end_tag('form');
+        echo ' ' . html_writer::link(
+            new moodle_url('/local/campion/demo_iam.php'),
+            get_string('demo_open', 'local_campion'),
+            ['class' => 'btn btn-outline-secondary btn-sm']
+        );
+        echo html_writer::end_tag('div');
+        echo html_writer::end_tag('div');
+    }
 } else if ($tab === 'users') {
     $users = $DB->get_records('local_campion_users', null, 'timecreated DESC', '*', 0, 200);
     if (empty($users)) {
@@ -305,9 +346,8 @@ if ($tab === 'overview') {
     $sql = 'SELECT s.*, u.email, u.firstname, u.lastname
               FROM {local_campion_subscriptions} s
               JOIN {local_campion_users} u ON u.id = s.campionuserid
-          ORDER BY s.timecreated DESC
-             LIMIT 500';
-    $subs = $DB->get_records_sql($sql);
+          ORDER BY s.timecreated DESC';
+    $subs = $DB->get_records_sql($sql, [], 0, 500);
 
     if (empty($subs)) {
         echo $OUTPUT->notification(get_string('no_subscriptions', 'local_campion'), 'info');
@@ -339,22 +379,25 @@ if ($tab === 'overview') {
     // Add product form.
     echo html_writer::start_tag('div', ['class' => 'card mb-4']);
     echo html_writer::start_tag('div', ['class' => 'card-header']);
-    echo html_writer::tag('h5', 'Register Product ISBN', ['class' => 'm-0']);
+    echo html_writer::tag('h5', get_string('product_register', 'local_campion'), ['class' => 'm-0']);
     echo html_writer::end_tag('div');
     echo html_writer::start_tag('div', ['class' => 'card-body']);
     echo html_writer::start_tag('form', ['method' => 'post', 'action' => '']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'save_product']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'tab', 'value' => 'products']);
-    echo '<div class="form-group"><label>ISBN / Product Code</label>';
-    echo html_writer::empty_tag('input', ['type' => 'text', 'name' => 'isbn', 'class' => 'form-control', 'placeholder' =>
-        'e.g. CAMFTG00078ST', 'required' => 'required']);
-    echo '</div>';
-    echo '<div class="form-group"><label>Product Name</label>';
-    echo html_writer::empty_tag('input', ['type' => 'text', 'name' => 'productname', 'class' => 'form-control', 'placeholder' =>
-        'e.g. Year 7/8 Student Resources']);
-    echo '</div>';
-    echo '<button type="submit" class="btn btn-primary">Save Product</button>';
+    echo html_writer::start_div('form-group mb-3');
+    echo html_writer::label(get_string('product_code', 'local_campion'), 'local-campion-isbn');
+    echo html_writer::empty_tag('input', ['type' => 'text', 'name' => 'isbn', 'id' => 'local-campion-isbn',
+        'class' => 'form-control', 'placeholder' => '9780140328721', 'required' => 'required']);
+    echo html_writer::end_div();
+    echo html_writer::start_div('form-group mb-3');
+    echo html_writer::label(get_string('product_name', 'local_campion'), 'local-campion-productname');
+    echo html_writer::empty_tag('input', ['type' => 'text', 'name' => 'productname', 'id' => 'local-campion-productname',
+        'class' => 'form-control']);
+    echo html_writer::end_div();
+    $savelabel = get_string('product_save', 'local_campion');
+    echo html_writer::tag('button', $savelabel, ['type' => 'submit', 'class' => 'btn btn-primary']);
     echo html_writer::end_tag('form');
     echo html_writer::end_tag('div');
     echo html_writer::end_tag('div');
@@ -362,15 +405,12 @@ if ($tab === 'overview') {
     // Bulk import form.
     echo html_writer::start_tag('div', ['class' => 'card mb-4']);
     echo html_writer::start_tag('div', ['class' => 'card-header']);
-    echo html_writer::tag('h5', 'Bulk Import Products', ['class' => 'm-0']);
+    echo html_writer::tag('h5', get_string('product_bulk', 'local_campion'), ['class' => 'm-0']);
     echo html_writer::end_tag('div');
     echo html_writer::start_tag('div', ['class' => 'card-body']);
     echo html_writer::tag(
         'p',
-        'Paste the catalogue here, one product per line, as code then name. '
-        . 'Separate the two with a tab, a comma, or two or more spaces — so a block copied '
-        . 'straight out of a spreadsheet or an email table works as-is. '
-        . 'A code that already exists is updated rather than duplicated.',
+        get_string('product_bulk_desc', 'local_campion'),
         ['class' => 'text-muted']
     );
     echo html_writer::start_tag('form', ['method' => 'post', 'action' => '']);
@@ -382,10 +422,11 @@ if ($tab === 'overview') {
         'class'       => 'form-control',
         'rows'        => 8,
         'style'       => 'font-family: monospace;',
-        'placeholder' => "CAMFTG00078ST\tFoodTechGurus - Year 7/8 Student Resources\n"
-                       . "CAMFTG00078TE\tFoodTechGurus - Year 7/8 Teacher Resources",
+        'placeholder' => "9780140328721\tScience Year 7 Student Resources\n"
+                       . "9780306406157\tMathematics Year 8 Student Resources",
     ]);
-    echo '<button type="submit" class="btn btn-primary mt-2">Import Products</button>';
+    $importlabel = get_string('product_import', 'local_campion');
+    echo html_writer::tag('button', $importlabel, ['type' => 'submit', 'class' => 'btn btn-primary mt-2']);
     echo html_writer::end_tag('form');
     echo html_writer::end_tag('div');
     echo html_writer::end_tag('div');
@@ -418,11 +459,11 @@ if ($tab === 'overview') {
     } else {
         $table = new html_table();
         $table->head = [
-            'Time',
+            get_string('col_time', 'local_campion'),
             get_string('col_email', 'local_campion'),
             get_string('col_event', 'local_campion'),
             get_string('col_detail', 'local_campion'),
-            'IP',
+            get_string('col_ip', 'local_campion'),
         ];
         $table->attributes = ['class' => 'generaltable table table-sm'];
         foreach ($logs as $log) {

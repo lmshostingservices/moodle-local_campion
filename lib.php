@@ -18,7 +18,7 @@
  * Core library functions for local_campion.
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -64,7 +64,7 @@ function local_campion_get_apikey() {
 }
 
 /**
- * Verify credit unlock with AI Grader server. Fail-closed: deny if unreachable.
+ * Verify the credit unlock with the LMS Labs licence server. Fail-closed: deny if unreachable.
  *
  * @return bool
  * @param bool $forcerecheck
@@ -186,14 +186,24 @@ function local_campion_query_unlock($siteid, $apikey) {
  * Local campion get client id.
  */
 function local_campion_get_client_id() {
-    return get_config('local_campion', 'client_id');
+    $clientid = get_config('local_campion', 'client_id');
+    if (empty($clientid) && \local_campion\local\demo::is_enabled()) {
+        return 'demo';
+    }
+    return $clientid;
 }
 
 /**
  * Local campion get client secret.
  */
 function local_campion_get_client_secret() {
-    return get_config('local_campion', 'client_secret');
+    $secret = get_config('local_campion', 'client_secret');
+    if (empty($secret) && \local_campion\local\demo::is_enabled()) {
+        // Demo mode on a site with no Campion credentials: sign and verify demo tokens
+        // with a site-specific secret. A real secret, once entered, always wins.
+        return \local_campion\local\demo::get_secret();
+    }
+    return $secret;
 }
 
 /**
@@ -541,18 +551,9 @@ function local_campion_unlock_diagnostic() {
     ];
 
     if (empty($siteid) || empty($apikey)) {
-        $missing = [];
-        if (empty($siteid)) {
-            $missing[] = 'Site ID';
-        }
-        if (empty($apikey)) {
-            $missing[] = 'API key';
-        }
         $out['state']    = 'missing_credentials';
-        $out['headline'] = implode(' and ', $missing) . (count($missing) > 1 ? ' are' : ' is')
-                         . ' not configured, so the licence server was never contacted.';
-        $out['action']   = 'Configure the AI Central Config (local_aiconfig) plugin with this '
-                         . "site's Site ID and API key.";
+        $out['headline'] = get_string('diag_missing', 'local_campion');
+        $out['action']   = get_string('diag_missing_action', 'local_campion');
         return $out;
     }
 
@@ -562,33 +563,27 @@ function local_campion_unlock_diagnostic() {
 
     switch ($r['state']) {
         case 'activated':
-            $out['headline'] = 'Activated. The licence server confirms an entitlement for this site.';
+            $out['headline'] = get_string('diag_activated', 'local_campion');
             break;
 
         case 'not_entitled':
-            $out['headline'] = 'No Campion entitlement was found for the configured account.';
-            $out['action']   = 'Unlock Campion for this site in the Plugin Manager. Checking '
-                             . 'status here does not purchase a licence, and nothing has been '
-                             . 'charged.';
+            $out['headline'] = get_string('diag_notentitled', 'local_campion');
+            $out['action']   = get_string('diag_notentitled_action', 'local_campion');
             break;
 
         case 'invalid_credentials':
-            $out['headline'] = 'The licence server rejected the configured credentials (HTTP '
-                             . (int)$r['http_code'] . ').';
-            $out['action']   = 'Correct the Site ID and API key in AI Central Config. Do not '
-                             . 'purchase another licence to resolve this — the account may '
-                             . 'already hold one.';
+            $out['headline'] = get_string('diag_invalid', 'local_campion', (int)$r['http_code']);
+            $out['action']   = get_string('diag_invalid_action', 'local_campion');
             break;
 
         case 'unverified':
         default:
-            $out['headline'] = 'Licence status could not be verified'
-                             . ($r['http_code'] ? ' (HTTP ' . (int)$r['http_code'] . ')' : '')
-                             . ($r['error'] ? ': ' . $r['error'] : '')
-                             . '. This is not the same as being unlicensed.';
-            $out['action']   = 'Check that this server can reach lms-labs.com, then check the '
-                             . 'status again. Access stays closed until the status is '
-                             . 'confirmed, but no entitlement has been lost.';
+            $out['headline'] = get_string(
+                'diag_unverified',
+                'local_campion',
+                ($r['http_code'] ? 'HTTP ' . (int)$r['http_code'] : '') . ($r['error'] ? ' ' . $r['error'] : '')
+            );
+            $out['action']   = get_string('diag_unverified_action', 'local_campion');
             break;
     }
 
@@ -900,6 +895,14 @@ function local_campion_build_auth_url($email, $state, $redirecturi, array $extra
         $params['nonce'] = $extra['nonce'];
     }
 
+    // Demo mode: send the visitor to the built-in demo sign-in page instead of Campion.
+    if (\local_campion\local\demo::is_enabled()) {
+        if (!empty($extra['isbn'])) {
+            $params['isbn'] = $extra['isbn'];
+        }
+        return \local_campion\local\demo::get_auth_url($params)->out(false);
+    }
+
     $endpoints = local_campion_discover_endpoints();
 
     return $endpoints['authorization_endpoint'] . '?' . http_build_query($params);
@@ -936,6 +939,9 @@ function local_campion_get_oauth_scope() {
  * @return bool
  */
 function local_campion_sso_is_configured() {
+    if (\local_campion\local\demo::is_enabled()) {
+        return true;
+    }
     return (local_campion_get_client_id() !== false && local_campion_get_client_id() !== ''
         && local_campion_get_client_secret() !== false && local_campion_get_client_secret() !== ''
         && local_campion_get_iam_url() !== '');

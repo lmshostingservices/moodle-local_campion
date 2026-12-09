@@ -40,7 +40,7 @@
  *  - SSO users cannot set local passwords
  *
  * @package   local_campion
- * @copyright 2026 AI Grader
+ * @copyright 2026 LMS Labs
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -228,6 +228,13 @@ if (empty($email)) {
         . implode(', ', array_keys($payload))
     );
     throw new moodle_exception('sso_no_email', 'local_campion');
+}
+
+// Demo tokens come only from this site's own demo sign-in page. Refuse one when demo
+// mode is off, or when it names anything other than a reserved example address.
+if (!\local_campion\local\demo::payload_allowed($payload, $email)) {
+    local_campion_log('sso_error', 'Demo token refused: demo mode is off or the address is not a demo address', $email);
+    throw new moodle_exception('sso_invalid_token', 'local_campion');
 }
 
 // Handle already-authenticated user (per Campion security spec).
