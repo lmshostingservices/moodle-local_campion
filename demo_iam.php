@@ -26,6 +26,8 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- Marker for the LMS Labs release checks.
+// pipeline-no-login: demo sign-in page for visitors who are not signed in yet; only works while demo mode is on.
 // phpcs:ignore moodle.Files.RequireLogin.Missing -- Stands in for an outside sign-in page: the visitor is not signed in yet.
 require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');

@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_campion';
-$plugin->version   = 2026120900;
-$plugin->release   = '1.0.25'; // Demo mode for trying sign-in without a Campion account.
+$plugin->version   = 2026120901;
+$plugin->release   = '1.0.26'; // Demo mode for trying sign-in without a Campion account.
 $plugin->requires  = 2022041900; // Moodle 4.0+.
 $plugin->supported = [400, 503]; // Moodle 4.0 to 5.3.
 $plugin->maturity  = MATURITY_STABLE;
